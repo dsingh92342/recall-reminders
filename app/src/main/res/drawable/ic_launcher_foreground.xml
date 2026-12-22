@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer subtle glass ring -->
+    <path
+        android:pathData="M54,28 A26,26 0 1,1 53.99,28 Z"
+        android:fillColor="#26FFFFFF"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.5" />
+    <!-- Crisp checkmark -->
+    <path
+        android:pathData="M42.5,54.5 L50.5,62.5 L66,46"
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Subtle top-right notification dot -->
+    <path
+        android:pathData="M73,31 A5.5,5.5 0 1,1 72.99,31 Z"
+        android:fillColor="#FFFF9F0A" />
+</vector>
