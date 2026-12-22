@@ -6,7 +6,7 @@ Built with **Kotlin**, **Jetpack Compose**, **Room SQLite**, and **AlarmManager*
 
 ## Download APK
 
-Grab the latest installable APK (`Recall-v1.0.apk`, ~1.3 MB) from the **[Releases](../../releases/latest)** page.
+**[⬇️ Download Recall-v1.0.apk (1.3 MB)](https://github.com/dsingh92342/recall-reminders/raw/main/releases/Recall-v1.0.apk)** — Android 8.0 (API 26)+
 
 1. Download `Recall-v1.0.apk` on your Android phone (`Android 8.0 / API 26+`).
 2. Allow **Install unknown apps** if prompted.
