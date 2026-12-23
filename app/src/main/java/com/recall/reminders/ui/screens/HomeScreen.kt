@@ -565,29 +565,6 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ExecutiveKpi(
-    label: String,
-    value: String,
-    valueColor: Color
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.Bold,
-                fontFeatureSettings = "tnum"
-            ),
-            color = valueColor
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.58f)
-        )
-    }
-}
-
-@Composable
 private fun SmartListTile(
     type: SmartListType,
     count: Int,

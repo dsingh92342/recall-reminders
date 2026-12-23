@@ -179,8 +179,9 @@ fun ClientsScreen(
 
         item {
             IosSegmentedControl(
-                options = listOf("Clients (${clients.size})", "Invoices (${invoiceItems.size})"),
-                selectedIndex = selectedTab,
+                items = listOf(0, 1),
+                selectedItem = selectedTab,
+                labelProvider = { if (it == 0) "Clients (${clients.size})" else "Invoices (${invoiceItems.size})" },
                 onSelect = { selectedTab = it }
             )
         }

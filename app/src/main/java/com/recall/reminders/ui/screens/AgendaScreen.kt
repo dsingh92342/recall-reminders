@@ -196,8 +196,9 @@ fun AgendaScreen(
         // View mode toggle: List vs Time-Blocking Timeline
         item {
             IosSegmentedControl(
-                options = listOf("Agenda List", "Day Timeline"),
-                selectedIndex = viewMode,
+                items = listOf(0, 1),
+                selectedItem = viewMode,
+                labelProvider = { if (it == 0) "Agenda List" else "Day Timeline" },
                 onSelect = { viewMode = it }
             )
         }
