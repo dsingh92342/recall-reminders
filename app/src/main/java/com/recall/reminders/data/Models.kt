@@ -15,6 +15,13 @@ enum class Priority(val level: Int, val label: String, val badge: String) {
     URGENT(4, "Urgent", "URGENT")
 }
 
+enum class TaskStatus(val label: String) {
+    BACKLOG("Backlog"),
+    TODO("Todo"),
+    IN_PROGRESS("In Progress"),
+    DONE("Done")
+}
+
 enum class InvoiceStatus(val label: String) {
     NONE("No Invoice"),
     DRAFT("Draft"),
@@ -167,6 +174,7 @@ data class ReminderEntity(
     val invoiceCurrency: String = "USD",
     val invoiceStatus: InvoiceStatus = InvoiceStatus.NONE,
     val meetingAgenda: String = "",
+    val taskStatus: TaskStatus = TaskStatus.TODO,
     val sortOrder: Int = 0,
     val createdAtMillis: Long = System.currentTimeMillis(),
     val updatedAtMillis: Long = System.currentTimeMillis()
@@ -233,7 +241,7 @@ data class ClientEntity(
 )
 
 data class UserSettings(
-    val themeMode: ThemeMode = ThemeMode.DARK,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val defaultListId: Long = 1L,
     val defaultAlertHour: Int = 9,
     val defaultAlertMinute: Int = 0,

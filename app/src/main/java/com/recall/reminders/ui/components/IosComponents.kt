@@ -6,11 +6,14 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +59,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -73,6 +80,7 @@ import com.recall.reminders.data.Priority
 import com.recall.reminders.data.Recurrence
 import com.recall.reminders.data.ReminderListEntity
 import com.recall.reminders.data.ReminderWithSubtasks
+import com.recall.reminders.data.TaskStatus
 import com.recall.reminders.domain.DateFormatters
 import com.recall.reminders.domain.UrgencyScorer
 import com.recall.reminders.ui.theme.RecallTheme
@@ -90,8 +98,8 @@ fun IosGroupedCard(
         shape = RoundedCornerShape(cornerRadius),
         color = c.surface,
         tonalElevation = 0.dp,
-        shadowElevation = if (c.isDark) 0.dp else 0.5.dp,
-        border = if (c.isDark) BorderStroke(0.5.dp, c.separator.copy(alpha = 0.5f)) else null
+        shadowElevation = 0.dp,
+        border = BorderStroke(1.dp, c.borderSubtle)
     ) {
         Column(content = content)
     }
@@ -144,10 +152,26 @@ fun IosGroupedRow(
     onClick: (() -> Unit)? = null
 ) {
     val c = RecallTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && onClick != null) 0.985f else 1f,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
+        label = "row_spring"
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .graphicsLayer(scaleX = scale, scaleY = scale)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = androidx.compose.foundation.LocalIndication.current,
+                        onClick = onClick
+                    )
+                } else Modifier
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -304,6 +328,83 @@ fun <T> IosSegmentedControl(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun LinearStatusIcon(
+    status: TaskStatus,
+    isCompleted: Boolean,
+    accentColor: Color,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = RecallTheme.colors
+    val haptic = LocalHapticFeedback.current
+    val effectiveStatus = if (isCompleted) TaskStatus.DONE else status
+
+    Box(
+        modifier = modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onToggle()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        when (effectiveStatus) {
+            TaskStatus.DONE -> {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(c.blue),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = "Done",
+                        tint = Color.White,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+            }
+            TaskStatus.IN_PROGRESS -> {
+                Canvas(modifier = Modifier.size(19.dp)) {
+                    drawCircle(
+                        color = c.orange,
+                        style = Stroke(width = 1.8.dp.toPx())
+                    )
+                    drawArc(
+                        color = c.orange,
+                        startAngle = -90f,
+                        sweepAngle = 180f,
+                        useCenter = true
+                    )
+                }
+            }
+            TaskStatus.BACKLOG -> {
+                Canvas(modifier = Modifier.size(19.dp)) {
+                    drawCircle(
+                        color = c.labelTertiary,
+                        style = Stroke(
+                            width = 1.7.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f), 0f),
+                            cap = StrokeCap.Round
+                        )
+                    )
+                }
+            }
+            TaskStatus.TODO -> {
+                Canvas(modifier = Modifier.size(19.dp)) {
+                    drawCircle(
+                        color = accentColor.copy(alpha = 0.85f),
+                        style = Stroke(width = 1.7.dp.toPx())
+                    )
+                }
             }
         }
     }
@@ -551,8 +652,9 @@ fun SwipeableReminderRow(
                 .padding(start = 8.dp, end = 14.dp, top = 11.dp, bottom = 11.dp),
             verticalAlignment = Alignment.Top
         ) {
-            IosCheckbox(
-                checked = r.isCompleted,
+            LinearStatusIcon(
+                status = r.taskStatus,
+                isCompleted = r.isCompleted,
                 accentColor = ringColor,
                 onToggle = onToggleComplete,
                 modifier = Modifier.padding(top = 0.dp)

@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import com.recall.reminders.data.EarlyAlert
 import com.recall.reminders.data.InvoiceStatus
 import com.recall.reminders.data.Priority
+import com.recall.reminders.data.TaskStatus
 import com.recall.reminders.data.Recurrence
 import com.recall.reminders.data.ReminderEntity
 import com.recall.reminders.data.ReminderListEntity
@@ -130,6 +131,7 @@ fun ReminderDetailSheet(
     }
     var invoiceStatus by remember(seed) { mutableStateOf(seed.invoiceStatus) }
     var meetingAgenda by remember(seed) { mutableStateOf(seed.meetingAgenda) }
+    var taskStatus by remember(seed) { mutableStateOf(seed.taskStatus) }
 
     val subtasks = remember(initial) {
         mutableStateListOf<SubtaskEntity>().apply {
@@ -218,7 +220,9 @@ fun ReminderDetailSheet(
                 InvoiceStatus.DRAFT
             } else invoiceStatus
         } else InvoiceStatus.NONE,
-        meetingAgenda = meetingAgenda.trim()
+        meetingAgenda = meetingAgenda.trim(),
+        taskStatus = taskStatus,
+        isCompleted = taskStatus == TaskStatus.DONE
     )
 
     ModalBottomSheet(
@@ -573,6 +577,20 @@ fun ReminderDetailSheet(
                             color = c.labelSecondary
                         )
                         Spacer(Modifier.height(8.dp))
+                        IosSegmentedControl(
+                            items = TaskStatus.entries,
+                            selectedItem = taskStatus,
+                            labelProvider = {
+                                when (it) {
+                                    TaskStatus.BACKLOG -> "Backlog"
+                                    TaskStatus.TODO -> "Todo"
+                                    TaskStatus.IN_PROGRESS -> "Active"
+                                    TaskStatus.DONE -> "Done"
+                                }
+                            },
+                            onSelect = { taskStatus = it }
+                        )
+                        Spacer(Modifier.height(10.dp))
                         IosSegmentedControl(
                             items = Priority.entries,
                             selectedItem = priority,

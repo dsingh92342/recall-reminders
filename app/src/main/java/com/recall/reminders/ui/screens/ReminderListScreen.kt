@@ -1,5 +1,10 @@
 package com.recall.reminders.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,15 +37,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.recall.reminders.data.ReminderListEntity
@@ -107,28 +116,39 @@ fun ReminderListScreen(
         activeItems.filter { it.reminder.effectiveDueMillis == null }
     }
 
-    LazyColumn(
+    val listState = rememberLazyListState()
+    val isCollapsed by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 90
+        }
+    }
+    val inlineAlpha by animateFloatAsState(
+        targetValue = if (isCollapsed) 1f else 0f,
+        animationSpec = spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
+        label = "swiftui_nav_title"
+    )
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.background),
-        contentPadding = PaddingValues(
-            top = contentPadding.calculateTopPadding() + 4.dp,
-            bottom = contentPadding.calculateBottomPadding() + 104.dp,
-            start = 16.dp,
-            end = 16.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .background(c.background)
     ) {
-        // iOS Navigation Header
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        // Sticky SwiftUI NavigationStack Toolbar
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(if (isCollapsed) c.chromeBackground else c.background)
+                .padding(top = contentPadding.calculateTopPadding() + 4.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 if (showBackButton) {
                     Row(
                         modifier = Modifier
+                            .align(Alignment.CenterStart)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable(onClick = onBack)
                             .padding(end = 10.dp, top = 4.dp, bottom = 4.dp),
@@ -146,11 +166,21 @@ fun ReminderListScreen(
                             color = c.blue
                         )
                     }
-                } else {
-                    Spacer(Modifier.width(8.dp))
                 }
 
-                Box {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = c.labelPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 80.dp)
+                        .alpha(inlineAlpha)
+                )
+
+                Box(modifier = Modifier.align(Alignment.CenterEnd)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(
                             modifier = Modifier
@@ -236,7 +266,22 @@ fun ReminderListScreen(
                     }
                 }
             }
+            if (isCollapsed) {
+                IosHairline(startIndent = 0.dp)
+            }
         }
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = 4.dp,
+                bottom = contentPadding.calculateBottomPadding() + 104.dp,
+                start = 16.dp,
+                end = 16.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
 
         // Large Colored Title + Count
         item {
@@ -434,6 +479,7 @@ fun ReminderListScreen(
                 }
             }
         }
+    }
     }
 }
 

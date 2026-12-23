@@ -67,55 +67,32 @@ data class RecallColors(
     }
 }
 
-private val LightRecallColors = RecallColors(
-    isDark = false,
-    background = Color(0xFFF4F5F8),
-    surface = Color(0xFFFFFFFF),
-    surfaceSecondary = Color(0xFFECEEF3),
-    surfaceTertiary = Color(0xFFE2E5EC),
-    chromeBackground = Color(0xEEF6F7FA),
-    separator = Color(0xFFE0E3EB),
-    borderSubtle = Color(0xFFE5E8F0),
-    labelPrimary = Color(0xFF11131A),
-    labelSecondary = Color(0xFF5F6575),
-    labelTertiary = Color(0xFF9AA0B0),
-    gold = Color(0xFFB58A1E),
-    blue = Color(0xFF2563EB),
-    red = Color(0xFFDC2626),
-    orange = Color(0xFFD97706),
-    yellow = Color(0xFFCA8A04),
-    green = Color(0xFF059669),
-    teal = Color(0xFF0D9488),
-    indigo = Color(0xFF4F46E5),
-    purple = Color(0xFF7C3AED),
-    pink = Color(0xFFDB2777),
-    slate = Color(0xFF64748B)
-)
-
 private val DarkRecallColors = RecallColors(
     isDark = true,
-    background = Color(0xFF0B0C10),
-    surface = Color(0xFF14161D),
-    surfaceSecondary = Color(0xFF1C1F29),
-    surfaceTertiary = Color(0xFF262A36),
-    chromeBackground = Color(0xEE101218),
-    separator = Color(0xFF262B38),
-    borderSubtle = Color(0xFF232734),
-    labelPrimary = Color(0xFFF4F5F8),
-    labelSecondary = Color(0xFF9198A8),
-    labelTertiary = Color(0xFF5D6475),
-    gold = Color(0xFFE0B85A),
-    blue = Color(0xFF5B9BFF),
-    red = Color(0xFFFF5C5C),
+    background = Color(0xFF0A0A0C),       // Linear Obsidian
+    surface = Color(0xFF121216),          // Elevated card
+    surfaceSecondary = Color(0xFF181920), // Input / nested block
+    surfaceTertiary = Color(0xFF20212A),  // Pill / pressed
+    chromeBackground = Color(0xEE0D0E12), // Frosted dark bar
+    separator = Color(0xFF22232A),        // Crisp 1dp hairline
+    borderSubtle = Color(0xFF22232A),
+    labelPrimary = Color(0xFFEDEDEF),
+    labelSecondary = Color(0xFF8A8F98),
+    labelTertiary = Color(0xFF555963),
+    gold = Color(0xFFF5A623),
+    blue = Color(0xFF5E6AD2),             // Linear Electric Indigo
+    red = Color(0xFFE5484D),
     orange = Color(0xFFF5A623),
     yellow = Color(0xFFF2C94C),
-    green = Color(0xFF34D399),
+    green = Color(0xFF30A46C),
     teal = Color(0xFF2DD4BF),
-    indigo = Color(0xFF7B78FF),
-    purple = Color(0xFFA78BFA),
-    pink = Color(0xFFF472B6),
-    slate = Color(0xFF8B93A7)
+    indigo = Color(0xFF5E6AD2),
+    purple = Color(0xFF8E4EC6),
+    pink = Color(0xFFE93D82),
+    slate = Color(0xFF6F7682)
 )
+
+private val LightRecallColors = DarkRecallColors
 
 val LocalRecallColors = staticCompositionLocalOf { DarkRecallColors }
 
@@ -197,18 +174,13 @@ private val RecallTypography = Typography(
 
 @Composable
 fun RecallTheme(
-    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    themeMode: ThemeMode = ThemeMode.DARK,
     content: @Composable () -> Unit
 ) {
-    val isDark = when (themeMode) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
-    val recallColors = if (isDark) DarkRecallColors else LightRecallColors
+    val isDark = true
+    val recallColors = DarkRecallColors
 
-    val materialColors = if (isDark) {
-        darkColorScheme(
+    val materialColors = darkColorScheme(
             primary = recallColors.blue,
             secondary = recallColors.indigo,
             background = recallColors.background,
@@ -220,20 +192,6 @@ fun RecallTheme(
             onSurfaceVariant = recallColors.labelSecondary,
             error = recallColors.red
         )
-    } else {
-        lightColorScheme(
-            primary = recallColors.blue,
-            secondary = recallColors.indigo,
-            background = recallColors.background,
-            surface = recallColors.surface,
-            surfaceVariant = recallColors.surfaceSecondary,
-            onPrimary = Color.White,
-            onBackground = recallColors.labelPrimary,
-            onSurface = recallColors.labelPrimary,
-            onSurfaceVariant = recallColors.labelSecondary,
-            error = recallColors.red
-        )
-    }
 
     CompositionLocalProvider(LocalRecallColors provides recallColors) {
         MaterialTheme(

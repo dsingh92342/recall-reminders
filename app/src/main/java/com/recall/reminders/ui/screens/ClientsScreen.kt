@@ -140,7 +140,7 @@ fun ClientsScreen(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(c.gold)
+                        .background(c.blue)
                         .clickable {
                             editingClient = null
                             showEditor = true
@@ -150,7 +150,7 @@ fun ClientsScreen(
                     Icon(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = "Add Client",
-                        tint = Color(0xFF11131A),
+                        tint = Color.White,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -159,18 +159,14 @@ fun ClientsScreen(
 
         // KPI Summary Card
         item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = c.surface,
-                border = BorderStroke(1.dp, c.borderSubtle)
-            ) {
+            IosGroupedCard {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    CrmMetric("Retainers/mo", formatMoney(totalRetainer), c.gold)
+                    CrmMetric("Retainers/mo", formatMoney(totalRetainer), c.blue)
                     CrmMetric("Pending Inv.", formatMoney(pendingTotal), c.orange)
                     CrmMetric("Collected", formatMoney(paidTotal), c.green)
                 }
@@ -518,15 +514,14 @@ private fun FilterChipButton(text: String, selected: Boolean, onClick: () -> Uni
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) c.gold else c.surface)
-            .border(1.dp, if (selected) c.gold else c.borderSubtle, RoundedCornerShape(50))
+            .background(if (selected) c.blue else c.surface)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 6.dp)
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) Color(0xFF11131A) else c.labelSecondary
+            color = if (selected) Color.White else c.labelSecondary
         )
     }
 }
@@ -645,7 +640,7 @@ private fun ClientEditorSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(if (name.isNotBlank()) c.gold else c.surfaceTertiary)
+                    .background(if (name.isNotBlank()) c.blue else c.surfaceTertiary)
                     .clickable(enabled = name.isNotBlank()) {
                         onSave(
                             (initial ?: ClientEntity(name = name)).copy(
@@ -666,7 +661,7 @@ private fun ClientEditorSheet(
                 Text(
                     text = "Save Client",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = if (name.isNotBlank()) Color(0xFF11131A) else c.labelTertiary
+                    color = if (name.isNotBlank()) Color.White else c.labelTertiary
                 )
             }
             Spacer(Modifier.height(8.dp))

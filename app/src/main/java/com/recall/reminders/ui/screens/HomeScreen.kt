@@ -1,10 +1,15 @@
 package com.recall.reminders.ui.screens
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -35,11 +39,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,7 +93,8 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenQuickCapture: () -> Unit,
     onOpenSearch: () -> Unit = {},
-    onOpenWeeklyReview: () -> Unit = {}
+    onOpenWeeklyReview: () -> Unit = {},
+    onOpenCommandPalette: () -> Unit = {}
 ) {
     val c = RecallTheme.colors
     val pinnedLists = lists.filter { it.isPinned }
@@ -103,7 +111,7 @@ fun HomeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Large iOS Title Bar
+        // Notion + Linear Workspace Header
         item {
             Row(
                 modifier = Modifier
@@ -114,102 +122,95 @@ fun HomeScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = DateFormatters.greetingForHour() + if (userName.isNotBlank()) ", $userName" else "",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                        text = (DateFormatters.greetingForHour() + if (userName.isNotBlank()) " · $userName" else "").uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.0.sp
+                        ),
                         color = c.labelSecondary
                     )
                     Text(
                         text = "Recall",
-                        style = MaterialTheme.typography.displayLarge,
+                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 30.sp),
                         color = c.labelPrimary
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // Linear Command-K Pill
+                    Row(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(c.surface)
-                            .border(1.dp, c.borderSubtle, CircleShape)
-                            .clickable(onClick = onOpenSearch),
-                        contentAlignment = Alignment.Center
+                            .border(1.dp, c.borderSubtle, RoundedCornerShape(10.dp))
+                            .clickable(onClick = onOpenCommandPalette)
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Search,
-                            contentDescription = "Search",
-                            tint = c.labelPrimary,
-                            modifier = Modifier.size(19.dp)
+                            contentDescription = "Command Palette",
+                            tint = c.labelSecondary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "⌘K",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = c.labelSecondary
                         )
                     }
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(c.surface)
-                            .border(1.dp, c.borderSubtle, CircleShape)
+                            .border(1.dp, c.borderSubtle, RoundedCornerShape(10.dp))
                             .clickable(onClick = onOpenTemplates),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
                             contentDescription = "Templates",
-                            tint = c.gold,
-                            modifier = Modifier.size(19.dp)
+                            tint = c.indigo,
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(c.surface)
-                            .border(1.dp, c.borderSubtle, CircleShape)
+                            .border(1.dp, c.borderSubtle, RoundedCornerShape(10.dp))
                             .clickable(onClick = onOpenSettings),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
                             contentDescription = "Settings",
-                            tint = c.labelPrimary,
-                            modifier = Modifier.size(19.dp)
+                            tint = c.labelSecondary,
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }
             }
         }
 
-        // Executive Command Dashboard Card (Dark-First Luxury)
+        // Linear Triage & Executive Brief Card
         if (showMorningBrief) {
             item {
-                val cardBrush = if (c.isDark) {
-                    Brush.linearGradient(
-                        listOf(Color(0xFF171A24), Color(0xFF12141C))
-                    )
-                } else {
-                    Brush.linearGradient(
-                        listOf(Color(0xFF141824), Color(0xFF1E2436))
-                    )
-                }
-                val accentGold = c.gold
-                Box(
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(cardBrush)
-                        .border(
-                            width = 1.dp,
-                            brush = Brush.linearGradient(
-                                listOf(
-                                    accentGold.copy(alpha = 0.45f),
-                                    c.indigo.copy(alpha = 0.25f),
-                                    Color.White.copy(alpha = 0.06f)
-                                )
-                            ),
-                            shape = RoundedCornerShape(22.dp)
-                        )
-                        .clickable { onOpenSmartList(SmartListType.TODAY) }
-                        .padding(20.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onOpenSmartList(SmartListType.TODAY) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = c.surface,
+                    border = BorderStroke(1.dp, c.borderSubtle)
                 ) {
-                    Column {
+                    Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -221,155 +222,125 @@ fun HomeScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(6.dp)
+                                        .size(7.dp)
                                         .clip(CircleShape)
-                                        .background(if (stats.overdueCount > 0) c.red else accentGold)
+                                        .background(if (stats.overdueCount > 0) c.red else c.indigo)
                                 )
                                 Text(
-                                    text = "EXECUTIVE BRIEF",
+                                    text = "TRIAGE & BRIEF",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.4.sp
+                                        letterSpacing = 1.1.sp,
+                                        fontFamily = FontFamily.Monospace
                                     ),
-                                    color = accentGold
+                                    color = c.labelSecondary
                                 )
                             }
                             if (stats.todayFocusMinutes > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(Color.White.copy(alpha = 0.08f))
-                                        .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(50))
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = "~${DateFormatters.formatDuration(stats.todayFocusMinutes)} focus",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = Color.White.copy(alpha = 0.9f)
-                                    )
-                                }
+                                Text(
+                                    text = "~${DateFormatters.formatDuration(stats.todayFocusMinutes)}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = c.indigo
+                                )
                             }
                         }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(8.dp))
                         val headline = when {
                             stats.todayCount == 0 && stats.overdueCount == 0 ->
-                                "All clear. Stay strategic."
+                                "Inbox zero. Workspace is clear."
                             stats.overdueCount > 0 ->
                                 "${stats.overdueCount} overdue · ${stats.todayCount} due today"
                             else ->
-                                "${stats.todayCount} ${if (stats.todayCount == 1) "priority" else "priorities"} lined up today"
+                                "${stats.todayCount} active ${if (stats.todayCount == 1) "issue" else "issues"} today"
                         }
                         Text(
                             text = headline,
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 21.sp,
-                                letterSpacing = (-0.4).sp
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 18.sp
                             ),
-                            color = Color.White
+                            color = c.labelPrimary
                         )
-                        Spacer(Modifier.height(4.dp))
-                        val sub = when {
-                            stats.overdueCount > 0 -> "Triage overdue commitments first to protect client trust."
-                            stats.todayCount > 0 -> "High-leverage work is ready for execution."
-                            else -> "Capture new commitments or open a template."
-                        }
-                        Text(
-                            text = sub,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
-                            color = Color.White.copy(alpha = 0.68f)
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        // Executive KPI Strip
+                        Spacer(Modifier.height(12.dp))
+                        // Linear-style compact metric bar
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color.White.copy(alpha = 0.05f))
-                                .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(c.surfaceSecondary)
+                                .border(1.dp, c.borderSubtle, RoundedCornerShape(10.dp))
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            ExecutiveKpi("Today", stats.todayCount.toString(), Color.White)
-                            ExecutiveKpi(
-                                "Overdue",
-                                stats.overdueCount.toString(),
-                                if (stats.overdueCount > 0) c.red else Color.White.copy(alpha = 0.55f)
-                            )
-                            ExecutiveKpi(
-                                "Urgent",
-                                stats.urgentCount.toString(),
-                                if (stats.urgentCount > 0) accentGold else Color.White.copy(alpha = 0.55f)
-                            )
-                            ExecutiveKpi("Flagged", stats.flaggedCount.toString(), c.indigo)
+                            LinearKpi("TODAY", stats.todayCount.toString(), c.labelPrimary)
+                            LinearKpi("OVERDUE", stats.overdueCount.toString(), if (stats.overdueCount > 0) c.red else c.labelTertiary)
+                            LinearKpi("URGENT", stats.urgentCount.toString(), if (stats.urgentCount > 0) c.orange else c.labelTertiary)
+                            LinearKpi("FLAGGED", stats.flaggedCount.toString(), c.indigo)
                         }
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(12.dp))
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(accentGold)
-                                    .clickable {
-                                        if (stats.overdueCount > 0) onOpenSmartList(SmartListType.TODAY)
-                                        else onOpenSmartList(SmartListType.TODAY)
-                                    }
-                                    .padding(horizontal = 15.dp, vertical = 8.dp),
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(c.indigo)
+                                    .clickable { onOpenSmartList(SmartListType.TODAY) }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
                                     text = if (stats.overdueCount > 0) "Triage Overdue" else "Open Today",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = Color(0xFF11131A)
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = Color.White
                                 )
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowForward,
                                     contentDescription = null,
-                                    tint = Color(0xFF11131A),
+                                    tint = Color.White,
                                     modifier = Modifier.size(14.dp)
                                 )
                             }
                             Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(Color.White.copy(alpha = 0.10f))
-                                    .border(0.5.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(c.surfaceSecondary)
+                                    .border(1.dp, c.borderSubtle, RoundedCornerShape(8.dp))
                                     .clickable(onClick = onOpenQuickCapture)
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .padding(horizontal = 11.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Add,
                                     contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(15.dp)
+                                    tint = c.labelPrimary,
+                                    modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "Quick Add",
+                                    text = "New Task",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = Color.White
+                                    color = c.labelPrimary
                                 )
                             }
                             Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(Color.White.copy(alpha = 0.10f))
-                                    .border(0.5.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(c.surfaceSecondary)
+                                    .border(1.dp, c.borderSubtle, RoundedCornerShape(8.dp))
                                     .clickable(onClick = onOpenWeeklyReview)
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .padding(horizontal = 11.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = "Review",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = accentGold
+                                    color = c.labelSecondary
                                 )
                             }
                         }
@@ -378,24 +349,24 @@ fun HomeScreen(
             }
         }
 
-        // Apple Reminders Signature 2x3 Smart List Grid
+        // Sleek Linear Metric Pills (replaces Apple 2x3 circles)
         item {
-            val tiles = listOf(
+            val pills = listOf(
                 SmartListType.TODAY to stats.todayCount,
-                SmartListType.SCHEDULED to stats.scheduledCount,
-                SmartListType.ALL to stats.allCount,
-                SmartListType.FLAGGED to stats.flaggedCount,
                 SmartListType.URGENT to stats.urgentCount,
+                SmartListType.SCHEDULED to stats.scheduledCount,
+                SmartListType.FLAGGED to stats.flaggedCount,
+                SmartListType.ALL to stats.allCount,
                 SmartListType.COMPLETED to stats.completedCount
             )
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                tiles.chunked(2).forEach { rowPair ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                pills.chunked(2).forEach { pair ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        rowPair.forEach { (type, count) ->
-                            SmartListTile(
+                        pair.forEach { (type, count) ->
+                            LinearViewPill(
                                 type = type,
                                 count = count,
                                 modifier = Modifier.weight(1f),
@@ -407,54 +378,56 @@ fun HomeScreen(
             }
         }
 
-        // Pinned Lists quick bar
+        // Notion-style Pinned Pages
         if (pinnedLists.isNotEmpty()) {
             item {
                 Column {
-                    IosSectionHeader(text = "Pinned")
+                    IosSectionHeader(text = "Favorites")
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         pinnedLists.forEach { list ->
                             val tint = c.accent(list.colorKey)
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = c.surface,
-                                shadowElevation = if (c.isDark) 0.dp else 0.5.dp,
+                                border = BorderStroke(1.dp, c.borderSubtle),
                                 modifier = Modifier.clickable { onOpenList(list) }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     IosIconBadge(
                                         icon = listIconVector(list.iconKey),
                                         color = tint,
-                                        size = 26.dp,
-                                        iconSize = 14.dp
+                                        size = 24.dp,
+                                        iconSize = 13.dp,
+                                        isCircle = false
                                     )
-                                    Column {
-                                        Text(
-                                            text = list.name,
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                            color = c.labelPrimary,
-                                            maxLines = 1
-                                        )
-                                        Text(
-                                            text = "${stats.listCounts[list.id] ?: 0} open",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                            color = c.labelSecondary
-                                        )
-                                    }
+                                    Text(
+                                        text = list.name,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                        color = c.labelPrimary,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = "${stats.listCounts[list.id] ?: 0}",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = c.labelTertiary
+                                    )
                                     Icon(
                                         imageVector = Icons.Rounded.PushPin,
                                         contentDescription = null,
                                         tint = c.labelTertiary,
-                                        modifier = Modifier.size(13.dp)
+                                        modifier = Modifier.size(12.dp)
                                     )
                                 }
                             }
@@ -464,15 +437,15 @@ fun HomeScreen(
             }
         }
 
-        // My Lists Inset Grouped Card
+        // Notion-style Workspace Lists
         item {
             Column {
                 IosSectionHeader(
-                    text = "My Lists",
-                    trailing = "Add List",
+                    text = "Workspace",
+                    trailing = "+ New Page",
                     onTrailingClick = onAddList
                 )
-                IosGroupedCard {
+                IosGroupedCard(cornerRadius = 14.dp) {
                     lists.forEachIndexed { idx, list ->
                         val count = stats.listCounts[list.id] ?: 0
                         IosGroupedRow(
@@ -481,20 +454,21 @@ fun HomeScreen(
                                 IosIconBadge(
                                     icon = listIconVector(list.iconKey),
                                     color = c.accent(list.colorKey),
-                                    size = 32.dp,
-                                    iconSize = 17.dp
+                                    size = 28.dp,
+                                    iconSize = 15.dp,
+                                    isCircle = false
                                 )
                             },
                             trailing = {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
                                         text = count.toString(),
-                                        style = MaterialTheme.typography.bodyLarge.copy(
-                                            fontFeatureSettings = "tnum",
-                                            fontWeight = FontWeight.Normal
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            fontFeatureSettings = "tnum"
                                         ),
                                         color = c.labelSecondary
                                     )
@@ -503,57 +477,61 @@ fun HomeScreen(
                                         contentDescription = "Edit list",
                                         tint = c.labelTertiary,
                                         modifier = Modifier
-                                            .size(22.dp)
+                                            .size(20.dp)
                                             .clip(CircleShape)
                                             .clickable { onEditList(list) }
-                                            .padding(2.dp)
+                                            .padding(1.dp)
                                     )
                                 }
                             },
                             onClick = { onOpenList(list) }
                         )
-                        if (idx < lists.lastIndex) IosHairline(startIndent = 58.dp)
+                        if (idx < lists.lastIndex) IosHairline(startIndent = 54.dp)
                     }
                 }
             }
         }
 
-        // Dynamic Tags strip
+        // Compact Tags Strip
         if (stats.tags.isNotEmpty()) {
             item {
                 Column {
-                    IosSectionHeader(text = "Tags")
+                    IosSectionHeader(text = "Labels")
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         stats.tags.forEach { (tag, count) ->
                             Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(8.dp))
                                     .background(c.surface)
+                                    .border(1.dp, c.borderSubtle, RoundedCornerShape(8.dp))
                                     .clickable { onOpenTag(tag) }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Tag,
                                     contentDescription = null,
-                                    tint = c.teal,
-                                    modifier = Modifier.size(14.dp)
+                                    tint = c.indigo,
+                                    modifier = Modifier.size(13.dp)
                                 )
                                 Text(
                                     text = tag,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = c.labelPrimary
                                 )
                                 Text(
                                     text = "$count",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                    color = c.labelSecondary
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = c.labelTertiary
                                 )
                             }
                         }
@@ -565,7 +543,35 @@ fun HomeScreen(
 }
 
 @Composable
-private fun SmartListTile(
+private fun LinearKpi(
+    label: String,
+    value: String,
+    valueColor: Color
+) {
+    val c = RecallTheme.colors
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                fontFeatureSettings = "tnum"
+            ),
+            color = valueColor
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 9.5.sp,
+                letterSpacing = 0.6.sp
+            ),
+            color = c.labelTertiary
+        )
+    }
+}
+
+@Composable
+private fun LinearViewPill(
     type: SmartListType,
     count: Int,
     modifier: Modifier = Modifier,
@@ -573,73 +579,61 @@ private fun SmartListTile(
 ) {
     val c = RecallTheme.colors
     val tint = type.tintColor()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        label = "pill_spring"
+    )
 
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+            .graphicsLayer(scaleX = scale, scaleY = scale)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            ),
+        shape = RoundedCornerShape(12.dp),
         color = c.surface,
-        border = BorderStroke(1.dp, c.borderSubtle),
-        tonalElevation = 0.dp,
-        shadowElevation = if (c.isDark) 0.dp else 0.7.dp
+        border = BorderStroke(1.dp, c.borderSubtle)
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                IosIconBadge(
-                    icon = type.toVector(),
-                    color = tint,
-                    size = 32.dp,
-                    iconSize = 18.dp
+                Icon(
+                    imageVector = type.toVector(),
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(16.dp)
                 )
                 Text(
-                    text = count.toString(),
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = c.labelPrimary
+                    text = type.title,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    color = c.labelPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.height(10.dp))
             Text(
-                text = type.title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.5.sp
+                text = count.toString(),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.SemiBold
                 ),
-                color = c.labelSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = c.labelSecondary
             )
         }
-    }
-}
-
-@Composable
-private fun ExecutiveKpi(
-    label: String,
-    value: String,
-    valueColor: Color
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.Bold,
-                fontFeatureSettings = "tnum"
-            ),
-            color = valueColor
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.58f)
-        )
     }
 }

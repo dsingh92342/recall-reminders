@@ -3,13 +3,24 @@ package com.recall.reminders.ui
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,6 +75,7 @@ import com.recall.reminders.data.ReminderListEntity
 import com.recall.reminders.data.ReminderWithSubtasks
 import com.recall.reminders.data.SmartListType
 import com.recall.reminders.data.SortOrder
+import com.recall.reminders.ui.components.CommandPaletteSheet
 import com.recall.reminders.ui.components.FocusTimerSheet
 import com.recall.reminders.ui.components.ListEditorSheet
 import com.recall.reminders.ui.components.QuickActionType
@@ -110,8 +122,23 @@ fun RecallRoot(
     val context = LocalContext.current
 
     var route by remember { mutableStateOf<RecallRoute>(RecallRoute.Home) }
+    var isNavigatingBack by remember { mutableStateOf(false) }
     var sortOrder by remember { mutableStateOf(SortOrder.SMART) }
     var showCompleted by remember { mutableStateOf(false) }
+
+    fun navigateTo(next: RecallRoute) {
+        isNavigatingBack = false
+        route = next
+    }
+
+    fun navigateBackToHome() {
+        isNavigatingBack = true
+        route = RecallRoute.Home
+    }
+
+    BackHandler(enabled = route !is RecallRoute.Home) {
+        navigateBackToHome()
+    }
 
     // Sheets & dialogs
     var showQuickCapture by remember { mutableStateOf(false) }
@@ -122,6 +149,7 @@ fun RecallRoot(
     var listEditorTarget by remember { mutableStateOf<Pair<Boolean, ReminderListEntity?>>(false to null) }
     var showTemplates by remember { mutableStateOf(false) }
     var showWeeklyReview by remember { mutableStateOf(false) }
+    var showCommandPalette by remember { mutableStateOf(false) }
     var deleteConfirmTarget by remember { mutableStateOf<ReminderWithSubtasks?>(null) }
 
     LaunchedEffect(openQuickCaptureFromExternal, quickCaptureInitialText) {
@@ -210,8 +238,33 @@ fun RecallRoot(
     ) {
         AnimatedContent(
             targetState = route,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "route_transition"
+            transitionSpec = {
+                val isPush = targetState is RecallRoute.SmartList ||
+                    targetState is RecallRoute.CustomList ||
+                    targetState is RecallRoute.Settings ||
+                    targetState is RecallRoute.SearchTab
+                val isPop = isNavigatingBack || (
+                    (initialState is RecallRoute.SmartList ||
+                        initialState is RecallRoute.CustomList ||
+                        initialState is RecallRoute.Settings ||
+                        initialState is RecallRoute.SearchTab) &&
+                        targetState is RecallRoute.Home
+                )
+                when {
+                    isPop -> {
+                        (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 3 } + fadeIn(tween(220)))
+                            .togetherWith(slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(220)))
+                    }
+                    isPush -> {
+                        (slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(220)))
+                            .togetherWith(slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { -it / 3 } + fadeOut(tween(180)))
+                    }
+                    else -> {
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                    }
+                }
+            },
+            label = "ios_route_transition"
         ) { current ->
             when (current) {
                 RecallRoute.Home -> HomeScreen(
@@ -222,23 +275,24 @@ fun RecallRoot(
                     contentPadding = contentPadding,
                     onOpenSmartList = {
                         showCompleted = it == SmartListType.COMPLETED
-                        route = RecallRoute.SmartList(it)
+                        navigateTo(RecallRoute.SmartList(it))
                     },
                     onOpenList = { list ->
                         showCompleted = false
-                        route = RecallRoute.CustomList(list.id)
+                        navigateTo(RecallRoute.CustomList(list.id))
                     },
                     onEditList = { list -> listEditorTarget = true to list },
-                    onOpenTag = { tag -> route = RecallRoute.SearchTab("#$tag") },
+                    onOpenTag = { tag -> navigateTo(RecallRoute.SearchTab("#$tag")) },
                     onAddList = { listEditorTarget = true to null },
                     onOpenTemplates = { showTemplates = true },
-                    onOpenSettings = { route = RecallRoute.Settings },
+                    onOpenSettings = { navigateTo(RecallRoute.Settings) },
                     onOpenQuickCapture = {
                         quickCapturePrefill = ""
                         showQuickCapture = true
                     },
-                    onOpenSearch = { route = RecallRoute.SearchTab() },
-                    onOpenWeeklyReview = { showWeeklyReview = true }
+                    onOpenSearch = { navigateTo(RecallRoute.SearchTab()) },
+                    onOpenWeeklyReview = { showWeeklyReview = true },
+                    onOpenCommandPalette = { showCommandPalette = true }
                 )
 
                 RecallRoute.TodayTab -> ReminderListScreen(
@@ -252,7 +306,7 @@ fun RecallRoot(
                     showCompleted = showCompleted,
                     editableList = null,
                     contentPadding = contentPadding,
-                    onBack = { route = RecallRoute.Home },
+                    onBack = { navigateBackToHome() },
                     onChangeSort = { sortOrder = it },
                     onToggleShowCompleted = { showCompleted = !showCompleted },
                     onToggleComplete = { viewModel.toggleComplete(it) },
@@ -279,7 +333,7 @@ fun RecallRoot(
                         showCompleted = smartShowCompleted,
                         editableList = null,
                         contentPadding = contentPadding,
-                        onBack = { route = RecallRoute.Home },
+                        onBack = { navigateBackToHome() },
                         onChangeSort = { sortOrder = it },
                         onToggleShowCompleted = { showCompleted = !showCompleted },
                         onToggleComplete = { viewModel.toggleComplete(it) },
@@ -310,7 +364,7 @@ fun RecallRoot(
                             showCompleted = showCompleted,
                             editableList = list,
                             contentPadding = contentPadding,
-                            onBack = { route = RecallRoute.Home },
+                            onBack = { navigateBackToHome() },
                             onChangeSort = { sortOrder = it },
                             onToggleShowCompleted = { showCompleted = !showCompleted },
                             onToggleComplete = { viewModel.toggleComplete(it) },
@@ -327,7 +381,7 @@ fun RecallRoot(
                             onEditList = { listEditorTarget = true to it },
                             onDeleteList = {
                                 viewModel.deleteList(it)
-                                route = RecallRoute.Home
+                                navigateBackToHome()
                             }
                         )
                     }
@@ -385,7 +439,7 @@ fun RecallRoot(
                     settings = state.settings,
                     notificationsGranted = notificationsGranted,
                     contentPadding = contentPadding,
-                    onBack = { route = RecallRoute.Home },
+                    onBack = { navigateBackToHome() },
                     onUpdateSettings = { viewModel.updateSettings(it) },
                     onRequestNotifications = onRequestNotifications,
                     onExportJson = { viewModel.exportBackupJson() },
@@ -479,7 +533,7 @@ fun RecallRoot(
                             icon = Icons.Rounded.Dashboard,
                             label = "Lists",
                             selected = route is RecallRoute.Home || route is RecallRoute.SmartList || route is RecallRoute.CustomList,
-                            onClick = { route = RecallRoute.Home },
+                            onClick = { navigateBackToHome() },
                             modifier = Modifier.weight(1f)
                         )
                         FloatingTabItem(
@@ -489,19 +543,30 @@ fun RecallRoot(
                             badgeCount = state.stats.todayCount,
                             onClick = {
                                 showCompleted = false
-                                route = RecallRoute.TodayTab
+                                navigateTo(RecallRoute.TodayTab)
                             },
                             modifier = Modifier.weight(1f)
                         )
-                        // Center Quick Capture "+" button
+                        // Center Quick Capture "+" button with iOS spring press
+                        val addInteraction = remember { MutableInteractionSource() }
+                        val addPressed by addInteraction.collectIsPressedAsState()
+                        val addScale by animateFloatAsState(
+                            targetValue = if (addPressed) 0.90f else 1f,
+                            animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+                            label = "add_spring"
+                        )
                         Box(
                             modifier = Modifier
                                 .padding(horizontal = 6.dp)
                                 .size(50.dp)
-                                .shadow(6.dp, CircleShape, ambientColor = c.gold, spotColor = c.gold)
+                                .graphicsLayer(scaleX = addScale, scaleY = addScale)
+                                .shadow(6.dp, CircleShape, ambientColor = c.blue, spotColor = c.blue)
                                 .clip(CircleShape)
-                                .background(c.gold)
-                                .clickable {
+                                .background(c.blue)
+                                .clickable(
+                                    interactionSource = addInteraction,
+                                    indication = null
+                                ) {
                                     quickCapturePrefill = ""
                                     showQuickCapture = true
                                 },
@@ -510,7 +575,7 @@ fun RecallRoot(
                             Icon(
                                 imageVector = Icons.Rounded.Add,
                                 contentDescription = "Quick Add Reminder",
-                                tint = Color(0xFF11131A),
+                                tint = Color.White,
                                 modifier = Modifier.size(28.dp)
                             )
                         }
@@ -518,14 +583,14 @@ fun RecallRoot(
                             icon = Icons.Rounded.CalendarMonth,
                             label = "Agenda",
                             selected = route is RecallRoute.AgendaTab,
-                            onClick = { route = RecallRoute.AgendaTab },
+                            onClick = { navigateTo(RecallRoute.AgendaTab) },
                             modifier = Modifier.weight(1f)
                         )
                         FloatingTabItem(
                             icon = Icons.Rounded.Business,
                             label = "Clients",
                             selected = route is RecallRoute.ClientsTab,
-                            onClick = { route = RecallRoute.ClientsTab },
+                            onClick = { navigateTo(RecallRoute.ClientsTab) },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -626,6 +691,30 @@ fun RecallRoot(
             onTriageOverdue = { viewModel.triageOverdueToToday() },
             onOpenReminder = { detailSheetTarget = it to null },
             onDismiss = { showWeeklyReview = false }
+        )
+    }
+
+    if (showCommandPalette) {
+        CommandPaletteSheet(
+            lists = state.lists,
+            reminders = state.reminders,
+            clients = state.clients,
+            onQuickCapture = {
+                quickCapturePrefill = ""
+                showQuickCapture = true
+            },
+            onOpenSmartList = {
+                showCompleted = it == SmartListType.COMPLETED
+                navigateTo(RecallRoute.SmartList(it))
+            },
+            onOpenList = { list ->
+                showCompleted = false
+                navigateTo(RecallRoute.CustomList(list.id))
+            },
+            onOpenClients = { navigateTo(RecallRoute.ClientsTab) },
+            onOpenTemplates = { showTemplates = true },
+            onOpenReminder = { detailSheetTarget = it to null },
+            onDismiss = { showCommandPalette = false }
         )
     }
 

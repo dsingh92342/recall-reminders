@@ -31,6 +31,13 @@ class RecallConverters {
     @TypeConverter
     fun toInvoiceStatus(value: String): InvoiceStatus =
         runCatching { InvoiceStatus.valueOf(value) }.getOrDefault(InvoiceStatus.NONE)
+
+    @TypeConverter
+    fun fromTaskStatus(value: TaskStatus): String = value.name
+
+    @TypeConverter
+    fun toTaskStatus(value: String): TaskStatus =
+        runCatching { TaskStatus.valueOf(value) }.getOrDefault(TaskStatus.TODO)
 }
 
 @Database(
@@ -40,7 +47,7 @@ class RecallConverters {
         SubtaskEntity::class,
         ClientEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(RecallConverters::class)
@@ -82,6 +89,12 @@ abstract class RecallDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reminders ADD COLUMN taskStatus TEXT NOT NULL DEFAULT 'TODO'")
+            }
+        }
+
         fun getInstance(context: Context): RecallDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -89,7 +102,7 @@ abstract class RecallDatabase : RoomDatabase() {
                     RecallDatabase::class.java,
                     "recall_reminders.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { INSTANCE = it }
