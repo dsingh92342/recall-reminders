@@ -68,11 +68,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.recall.reminders.data.InvoiceStatus
 import com.recall.reminders.data.Priority
 import com.recall.reminders.data.Recurrence
 import com.recall.reminders.data.ReminderListEntity
 import com.recall.reminders.data.ReminderWithSubtasks
 import com.recall.reminders.domain.DateFormatters
+import com.recall.reminders.domain.UrgencyScorer
 import com.recall.reminders.ui.theme.RecallTheme
 import kotlin.math.roundToInt
 
@@ -630,11 +632,13 @@ fun SwipeableReminderRow(
                     )
                 }
 
-                // Meta line: due date, recurrence, subtasks, location, duration, list dot
+                // Meta line: due date, recurrence, subtasks, location, duration, invoice, urgency, list dot
                 val due = r.effectiveDueMillis
+                val urgency = if (!r.isCompleted) UrgencyScorer.assess(r) else null
                 val hasMeta = due != null || r.recurrence != Recurrence.NONE ||
                     item.subtasks.isNotEmpty() || r.estimatedMinutes > 0 ||
-                    r.location.isNotBlank() || (showListTag && list != null)
+                    r.location.isNotBlank() || r.invoiceStatus != InvoiceStatus.NONE ||
+                    (urgency != null && urgency.score >= 65) || (showListTag && list != null)
 
                 if (hasMeta) {
                     Spacer(Modifier.height(6.dp))
@@ -707,6 +711,27 @@ fun SwipeableReminderRow(
                                 text = DateFormatters.formatDuration(r.estimatedMinutes),
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = c.labelSecondary
+                            )
+                        }
+
+                        if (r.invoiceStatus != InvoiceStatus.NONE) {
+                            val invColor = when (r.invoiceStatus) {
+                                InvoiceStatus.PAID -> c.green
+                                InvoiceStatus.OVERDUE -> c.red
+                                InvoiceStatus.SENT -> c.blue
+                                else -> c.slate
+                            }
+                            val amtText = if (r.invoiceAmount > 0) "$${r.invoiceAmount.toInt()} · " else ""
+                            IosPillChip(
+                                text = "$amtText${r.invoiceStatus.label}",
+                                color = invColor
+                            )
+                        }
+
+                        if (urgency != null && urgency.score >= 65) {
+                            IosPillChip(
+                                text = urgency.label,
+                                color = if (urgency.score >= 75) c.red else c.gold
                             )
                         }
 

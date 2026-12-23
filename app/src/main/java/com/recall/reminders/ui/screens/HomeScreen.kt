@@ -1,6 +1,8 @@
 package com.recall.reminders.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material3.Icon
@@ -81,7 +84,9 @@ fun HomeScreen(
     onAddList: () -> Unit,
     onOpenTemplates: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenQuickCapture: () -> Unit
+    onOpenQuickCapture: () -> Unit,
+    onOpenSearch: () -> Unit = {},
+    onOpenWeeklyReview: () -> Unit = {}
 ) {
     val c = RecallTheme.colors
     val pinnedLists = lists.filter { it.isPinned }
@@ -125,13 +130,14 @@ fun HomeScreen(
                             .size(38.dp)
                             .clip(CircleShape)
                             .background(c.surface)
-                            .clickable(onClick = onOpenTemplates),
+                            .border(1.dp, c.borderSubtle, CircleShape)
+                            .clickable(onClick = onOpenSearch),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = "Templates",
-                            tint = c.blue,
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "Search",
+                            tint = c.labelPrimary,
                             modifier = Modifier.size(19.dp)
                         )
                     }
@@ -140,6 +146,23 @@ fun HomeScreen(
                             .size(38.dp)
                             .clip(CircleShape)
                             .background(c.surface)
+                            .border(1.dp, c.borderSubtle, CircleShape)
+                            .clickable(onClick = onOpenTemplates),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = "Templates",
+                            tint = c.gold,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(c.surface)
+                            .border(1.dp, c.borderSubtle, CircleShape)
                             .clickable(onClick = onOpenSettings),
                         contentAlignment = Alignment.Center
                     ) {
@@ -154,21 +177,37 @@ fun HomeScreen(
             }
         }
 
-        // Executive Morning Brief Card
+        // Executive Command Dashboard Card (Dark-First Luxury)
         if (showMorningBrief) {
             item {
-                val gradient = if (c.isDark) {
-                    Brush.linearGradient(listOf(Color(0xFF1A2952), Color(0xFF2B1F54)))
+                val cardBrush = if (c.isDark) {
+                    Brush.linearGradient(
+                        listOf(Color(0xFF171A24), Color(0xFF12141C))
+                    )
                 } else {
-                    Brush.linearGradient(listOf(Color(0xFF007AFF), Color(0xFF5856D6)))
+                    Brush.linearGradient(
+                        listOf(Color(0xFF141824), Color(0xFF1E2436))
+                    )
                 }
+                val accentGold = c.gold
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(gradient)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(cardBrush)
+                        .border(
+                            width = 1.dp,
+                            brush = Brush.linearGradient(
+                                listOf(
+                                    accentGold.copy(alpha = 0.45f),
+                                    c.indigo.copy(alpha = 0.25f),
+                                    Color.White.copy(alpha = 0.06f)
+                                )
+                            ),
+                            shape = RoundedCornerShape(22.dp)
+                        )
                         .clickable { onOpenSmartList(SmartListType.TODAY) }
-                        .padding(18.dp)
+                        .padding(20.dp)
                 ) {
                     Column {
                         Row(
@@ -176,20 +215,32 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "EXECUTIVE BRIEF",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.2.sp
-                                ),
-                                color = Color.White.copy(alpha = 0.8f)
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (stats.overdueCount > 0) c.red else accentGold)
+                                )
+                                Text(
+                                    text = "EXECUTIVE BRIEF",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.4.sp
+                                    ),
+                                    color = accentGold
+                                )
+                            }
                             if (stats.todayFocusMinutes > 0) {
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(50))
-                                        .background(Color.White.copy(alpha = 0.18f))
-                                        .padding(horizontal = 9.dp, vertical = 3.dp)
+                                        .background(Color.White.copy(alpha = 0.08f))
+                                        .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(50))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
                                 ) {
                                     Text(
                                         text = "~${DateFormatters.formatDuration(stats.todayFocusMinutes)} focus",
@@ -197,40 +248,65 @@ fun HomeScreen(
                                             fontWeight = FontWeight.SemiBold,
                                             fontFeatureSettings = "tnum"
                                         ),
-                                        color = Color.White
+                                        color = Color.White.copy(alpha = 0.9f)
                                     )
                                 }
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         val headline = when {
                             stats.todayCount == 0 && stats.overdueCount == 0 ->
-                                "You're completely clear today."
+                                "All clear. Stay strategic."
                             stats.overdueCount > 0 ->
-                                "${stats.todayCount} due today · ${stats.overdueCount} overdue"
+                                "${stats.overdueCount} overdue · ${stats.todayCount} due today"
                             else ->
-                                "${stats.todayCount} key ${if (stats.todayCount == 1) "task" else "tasks"} lined up today"
+                                "${stats.todayCount} ${if (stats.todayCount == 1) "priority" else "priorities"} lined up today"
                         }
                         Text(
                             text = headline,
-                            style = MaterialTheme.typography.titleLarge.copy(
+                            style = MaterialTheme.typography.headlineMedium.copy(
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 19.sp
+                                fontSize = 21.sp,
+                                letterSpacing = (-0.4).sp
                             ),
                             color = Color.White
                         )
                         Spacer(Modifier.height(4.dp))
                         val sub = when {
-                            stats.overdueCount > 0 -> "Review overdue items first to stay ahead of client deadlines."
-                            stats.todayCount > 0 -> "Tap to focus, call clients, or clear quick follow-ups."
-                            else -> "Tap Quick Add to capture ideas before they slip away."
+                            stats.overdueCount > 0 -> "Triage overdue commitments first to protect client trust."
+                            stats.todayCount > 0 -> "High-leverage work is ready for execution."
+                            else -> "Capture new commitments or open a template."
                         }
                         Text(
                             text = sub,
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
-                            color = Color.White.copy(alpha = 0.82f)
+                            color = Color.White.copy(alpha = 0.68f)
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(14.dp))
+                        // Executive KPI Strip
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White.copy(alpha = 0.05f))
+                                .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            ExecutiveKpi("Today", stats.todayCount.toString(), Color.White)
+                            ExecutiveKpi(
+                                "Overdue",
+                                stats.overdueCount.toString(),
+                                if (stats.overdueCount > 0) c.red else Color.White.copy(alpha = 0.55f)
+                            )
+                            ExecutiveKpi(
+                                "Urgent",
+                                stats.urgentCount.toString(),
+                                if (stats.urgentCount > 0) accentGold else Color.White.copy(alpha = 0.55f)
+                            )
+                            ExecutiveKpi("Flagged", stats.flaggedCount.toString(), c.indigo)
+                        }
+                        Spacer(Modifier.height(14.dp))
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -238,30 +314,34 @@ fun HomeScreen(
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
-                                    .background(Color.White)
-                                    .clickable { onOpenSmartList(SmartListType.TODAY) }
-                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                                    .background(accentGold)
+                                    .clickable {
+                                        if (stats.overdueCount > 0) onOpenSmartList(SmartListType.TODAY)
+                                        else onOpenSmartList(SmartListType.TODAY)
+                                    }
+                                    .padding(horizontal = 15.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Text(
-                                    text = "Open Today",
+                                    text = if (stats.overdueCount > 0) "Triage Overdue" else "Open Today",
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = Color(0xFF0056CC)
+                                    color = Color(0xFF11131A)
                                 )
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowForward,
                                     contentDescription = null,
-                                    tint = Color(0xFF0056CC),
+                                    tint = Color(0xFF11131A),
                                     modifier = Modifier.size(14.dp)
                                 )
                             }
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
-                                    .background(Color.White.copy(alpha = 0.18f))
+                                    .background(Color.White.copy(alpha = 0.10f))
+                                    .border(0.5.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
                                     .clickable(onClick = onOpenQuickCapture)
-                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -275,6 +355,21 @@ fun HomeScreen(
                                     text = "Quick Add",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = Color.White
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.White.copy(alpha = 0.10f))
+                                    .border(0.5.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
+                                    .clickable(onClick = onOpenWeeklyReview)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Review",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = accentGold
                                 )
                             }
                         }
@@ -470,6 +565,29 @@ fun HomeScreen(
 }
 
 @Composable
+private fun ExecutiveKpi(
+    label: String,
+    value: String,
+    valueColor: Color
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = valueColor
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.58f)
+        )
+    }
+}
+
+@Composable
 private fun SmartListTile(
     type: SmartListType,
     count: Int,
@@ -485,6 +603,7 @@ private fun SmartListTile(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         color = c.surface,
+        border = BorderStroke(1.dp, c.borderSubtle),
         tonalElevation = 0.dp,
         shadowElevation = if (c.isDark) 0.dp else 0.7.dp
     ) {
@@ -522,5 +641,28 @@ private fun SmartListTile(
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+@Composable
+private fun ExecutiveKpi(
+    label: String,
+    value: String,
+    valueColor: Color
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = valueColor
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.58f)
+        )
     }
 }

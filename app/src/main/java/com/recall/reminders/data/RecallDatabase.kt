@@ -6,6 +6,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import java.util.Calendar
 
 class RecallConverters {
@@ -22,15 +24,23 @@ class RecallConverters {
     @TypeConverter
     fun toRecurrence(value: String): Recurrence =
         runCatching { Recurrence.valueOf(value) }.getOrDefault(Recurrence.NONE)
+
+    @TypeConverter
+    fun fromInvoiceStatus(value: InvoiceStatus): String = value.name
+
+    @TypeConverter
+    fun toInvoiceStatus(value: String): InvoiceStatus =
+        runCatching { InvoiceStatus.valueOf(value) }.getOrDefault(InvoiceStatus.NONE)
 }
 
 @Database(
     entities = [
         ReminderListEntity::class,
         ReminderEntity::class,
-        SubtaskEntity::class
+        SubtaskEntity::class,
+        ClientEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(RecallConverters::class)
@@ -38,10 +48,39 @@ abstract class RecallDatabase : RoomDatabase() {
     abstract fun listDao(): ReminderListDao
     abstract fun reminderDao(): ReminderDao
     abstract fun subtaskDao(): SubtaskDao
+    abstract fun clientDao(): ClientDao
 
     companion object {
         @Volatile
         private var INSTANCE: RecallDatabase? = null
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reminders ADD COLUMN invoiceAmount REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE reminders ADD COLUMN invoiceCurrency TEXT NOT NULL DEFAULT 'USD'")
+                db.execSQL("ALTER TABLE reminders ADD COLUMN invoiceStatus TEXT NOT NULL DEFAULT 'NONE'")
+                db.execSQL("ALTER TABLE reminders ADD COLUMN meetingAgenda TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS clients (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL,
+                        company TEXT NOT NULL,
+                        role TEXT NOT NULL,
+                        phone TEXT NOT NULL,
+                        email TEXT NOT NULL,
+                        website TEXT NOT NULL,
+                        notes TEXT NOT NULL,
+                        retainerAmount REAL NOT NULL,
+                        currency TEXT NOT NULL,
+                        isVip INTEGER NOT NULL,
+                        lastContactMillis INTEGER NOT NULL,
+                        createdAtMillis INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
 
         fun getInstance(context: Context): RecallDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -50,6 +89,7 @@ abstract class RecallDatabase : RoomDatabase() {
                     RecallDatabase::class.java,
                     "recall_reminders.db"
                 )
+                    .addMigrations(MIGRATION_1_2)
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { INSTANCE = it }
@@ -60,6 +100,48 @@ abstract class RecallDatabase : RoomDatabase() {
             val listDao = db.listDao()
             val reminderDao = db.reminderDao()
             val subtaskDao = db.subtaskDao()
+            val clientDao = db.clientDao()
+
+            if (clientDao.count() == 0) {
+                clientDao.insertAll(
+                    listOf(
+                        ClientEntity(
+                            name = "Aarav Mehta",
+                            company = "Meridian Labs",
+                            role = "Founder & CEO",
+                            phone = "+919811045678",
+                            email = "aarav@meridianlabs.io",
+                            website = "https://meridianlabs.io",
+                            notes = "Prefers concise Loom updates + Tuesday check-ins.",
+                            retainerAmount = 4500.0,
+                            currency = "USD",
+                            isVip = true
+                        ),
+                        ClientEntity(
+                            name = "Priya Nair",
+                            company = "Verve Digital",
+                            role = "VP Product",
+                            phone = "+919820012345",
+                            email = "priya@vervedigital.in",
+                            website = "https://vervedigital.in",
+                            notes = "Brand handoff & Q2 roadmap partner.",
+                            retainerAmount = 2800.0,
+                            currency = "USD",
+                            isVip = true
+                        ),
+                        ClientEntity(
+                            name = "Northstar Accounts",
+                            company = "Northstar Studio",
+                            role = "Finance Lead",
+                            email = "accounts@northstar.co",
+                            notes = "Net-15 invoice terms; send PDF + bank link.",
+                            retainerAmount = 1950.0,
+                            currency = "USD",
+                            isVip = false
+                        )
+                    )
+                )
+            }
 
             val existingLists = listDao.getAllLists()
             val listIds = if (existingLists.isEmpty()) {
@@ -138,7 +220,10 @@ abstract class RecallDatabase : RoomDatabase() {
                     tagsCsv = "invoice,followup,cashflow",
                     clientName = "Northstar Studio",
                     email = "accounts@northstar.co",
-                    estimatedMinutes = 10
+                    estimatedMinutes = 10,
+                    invoiceAmount = 1950.0,
+                    invoiceCurrency = "USD",
+                    invoiceStatus = InvoiceStatus.OVERDUE
                 )
             )
             subtaskDao.insertAll(

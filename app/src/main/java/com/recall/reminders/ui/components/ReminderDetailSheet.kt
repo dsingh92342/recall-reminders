@@ -34,6 +34,8 @@ import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Notes
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
@@ -65,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.recall.reminders.data.EarlyAlert
+import com.recall.reminders.data.InvoiceStatus
 import com.recall.reminders.data.Priority
 import com.recall.reminders.data.Recurrence
 import com.recall.reminders.data.ReminderEntity
@@ -122,6 +125,11 @@ fun ReminderDetailSheet(
     var location by remember(seed) { mutableStateOf(seed.location) }
     var tagsText by remember(seed) { mutableStateOf(seed.tagsCsv) }
     var estimatedMinutes by remember(seed) { mutableIntStateOf(seed.estimatedMinutes) }
+    var invoiceAmountText by remember(seed) {
+        mutableStateOf(if (seed.invoiceAmount > 0) seed.invoiceAmount.toInt().toString() else "")
+    }
+    var invoiceStatus by remember(seed) { mutableStateOf(seed.invoiceStatus) }
+    var meetingAgenda by remember(seed) { mutableStateOf(seed.meetingAgenda) }
 
     val subtasks = remember(initial) {
         mutableStateListOf<SubtaskEntity>().apply {
@@ -135,8 +143,12 @@ fun ReminderDetailSheet(
     var showAlertMenu by remember { mutableStateOf(false) }
     var showClientSection by remember {
         mutableStateOf(
-            clientName.isNotBlank() || phone.isNotBlank() || email.isNotBlank() || url.isNotBlank() || location.isNotBlank()
+            clientName.isNotBlank() || phone.isNotBlank() || email.isNotBlank() ||
+                url.isNotBlank() || location.isNotBlank() || meetingAgenda.isNotBlank()
         )
+    }
+    var showInvoiceSection by remember {
+        mutableStateOf(seed.invoiceStatus != InvoiceStatus.NONE || seed.invoiceAmount > 0)
     }
 
     val selectedList = lists.find { it.id == selectedListId }
@@ -199,7 +211,14 @@ fun ReminderDetailSheet(
         url = url.trim(),
         location = location.trim(),
         tagsCsv = tagsText.split(",").map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }.joinToString(","),
-        estimatedMinutes = estimatedMinutes
+        estimatedMinutes = estimatedMinutes,
+        invoiceAmount = invoiceAmountText.toDoubleOrNull() ?: 0.0,
+        invoiceStatus = if (showInvoiceSection) {
+            if (invoiceStatus == InvoiceStatus.NONE && (invoiceAmountText.toDoubleOrNull() ?: 0.0) > 0) {
+                InvoiceStatus.DRAFT
+            } else invoiceStatus
+        } else InvoiceStatus.NONE,
+        meetingAgenda = meetingAgenda.trim()
     )
 
     ModalBottomSheet(
@@ -673,7 +692,64 @@ fun ReminderDetailSheet(
                             IosHairline()
                             DetailInputRow(Icons.Rounded.LocationOn, "Location / context", location) { location = it }
                             IosHairline()
+                            DetailInputRow(Icons.Rounded.Notes, "Meeting prep / talking points", meetingAgenda) { meetingAgenda = it }
+                            IosHairline()
                             DetailInputRow(Icons.Rounded.Tag, "Tags (comma separated)", tagsText) { tagsText = it }
+                        }
+                    }
+                }
+
+                // Invoice & Cashflow Card
+                IosGroupedCard {
+                    IosGroupedRow(
+                        title = "Invoice & Billing",
+                        subtitle = if (!showInvoiceSection) "Track amount & payment status" else null,
+                        leading = { IosIconBadge(Icons.Rounded.ReceiptLong, c.green, size = 30.dp, iconSize = 16.dp, isCircle = false) },
+                        showChevron = false,
+                        trailing = {
+                            IosSwitch(
+                                checked = showInvoiceSection,
+                                activeColor = c.green,
+                                onCheckedChange = {
+                                    showInvoiceSection = it
+                                    if (it && invoiceStatus == InvoiceStatus.NONE) {
+                                        invoiceStatus = InvoiceStatus.DRAFT
+                                    }
+                                }
+                            )
+                        }
+                    )
+                    AnimatedVisibility(visible = showInvoiceSection) {
+                        Column {
+                            IosHairline()
+                            DetailInputRow(
+                                Icons.Rounded.ReceiptLong,
+                                "Amount (\$)",
+                                invoiceAmountText
+                            ) { text -> invoiceAmountText = text.filter { ch -> ch.isDigit() || ch == '.' } }
+                            IosHairline()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                InvoiceStatus.entries.filter { it != InvoiceStatus.NONE }.forEach { st ->
+                                    val stColor = when (st) {
+                                        InvoiceStatus.PAID -> c.green
+                                        InvoiceStatus.OVERDUE -> c.red
+                                        InvoiceStatus.SENT -> c.blue
+                                        else -> c.slate
+                                    }
+                                    IosPillChip(
+                                        text = st.label,
+                                        color = stColor,
+                                        filled = invoiceStatus == st,
+                                        onClick = { invoiceStatus = st }
+                                    )
+                                }
+                            }
                         }
                     }
                 }

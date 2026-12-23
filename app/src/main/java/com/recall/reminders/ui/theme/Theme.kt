@@ -21,15 +21,17 @@ import com.recall.reminders.data.ThemeMode
 @Immutable
 data class RecallColors(
     val isDark: Boolean,
-    val background: Color,          // iOS Grouped Background (#F2F2F7 / #000000)
-    val surface: Color,             // Elevated Card (#FFFFFF / #1C1C1E)
-    val surfaceSecondary: Color,    // Nested group / input (#F2F2F7 / #2C2C2E)
-    val surfaceTertiary: Color,     // Pressed / pill bg (#E5E5EA / #3A3A3C)
+    val background: Color,          // Executive Obsidian / Warm Alabaster
+    val surface: Color,             // Elevated Card
+    val surfaceSecondary: Color,    // Nested group / input
+    val surfaceTertiary: Color,     // Pressed / pill bg
     val chromeBackground: Color,    // Frosted top/bottom bar tint
-    val separator: Color,           // Hairline divider (#C6C6C8 / #38383A)
-    val labelPrimary: Color,        // #000000 / #FFFFFF
-    val labelSecondary: Color,      // #8E8E93
-    val labelTertiary: Color,       // #AEAEB2 / #636366
+    val separator: Color,           // Hairline divider
+    val borderSubtle: Color,        // Linear-style 1dp card outline
+    val labelPrimary: Color,        // Crisp primary text
+    val labelSecondary: Color,      // Muted metadata text
+    val labelTertiary: Color,       // Subtle hint text
+    val gold: Color,                // Executive champagne gold accent
     val blue: Color,
     val red: Color,
     val orange: Color,
@@ -67,51 +69,55 @@ data class RecallColors(
 
 private val LightRecallColors = RecallColors(
     isDark = false,
-    background = Color(0xFFF2F2F7),
+    background = Color(0xFFF4F5F8),
     surface = Color(0xFFFFFFFF),
-    surfaceSecondary = Color(0xFFF2F2F7),
-    surfaceTertiary = Color(0xFFE5E5EA),
-    chromeBackground = Color(0xE8F7F7FA),
-    separator = Color(0xFFD1D1D6),
-    labelPrimary = Color(0xFF000000),
-    labelSecondary = Color(0xFF6E6E73),
-    labelTertiary = Color(0xFFAEAEB2),
-    blue = Color(0xFF007AFF),
-    red = Color(0xFFFF3B30),
-    orange = Color(0xFFFF9500),
-    yellow = Color(0xFFFFCC00),
-    green = Color(0xFF34C759),
-    teal = Color(0xFF30B0C7),
-    indigo = Color(0xFF5856D6),
-    purple = Color(0xFFAF52DE),
-    pink = Color(0xFFFF2D55),
-    slate = Color(0xFF636366)
+    surfaceSecondary = Color(0xFFECEEF3),
+    surfaceTertiary = Color(0xFFE2E5EC),
+    chromeBackground = Color(0xEEF6F7FA),
+    separator = Color(0xFFE0E3EB),
+    borderSubtle = Color(0xFFE5E8F0),
+    labelPrimary = Color(0xFF11131A),
+    labelSecondary = Color(0xFF5F6575),
+    labelTertiary = Color(0xFF9AA0B0),
+    gold = Color(0xFFB58A1E),
+    blue = Color(0xFF2563EB),
+    red = Color(0xFFDC2626),
+    orange = Color(0xFFD97706),
+    yellow = Color(0xFFCA8A04),
+    green = Color(0xFF059669),
+    teal = Color(0xFF0D9488),
+    indigo = Color(0xFF4F46E5),
+    purple = Color(0xFF7C3AED),
+    pink = Color(0xFFDB2777),
+    slate = Color(0xFF64748B)
 )
 
 private val DarkRecallColors = RecallColors(
     isDark = true,
-    background = Color(0xFF000000),
-    surface = Color(0xFF1C1C1E),
-    surfaceSecondary = Color(0xFF2C2C2E),
-    surfaceTertiary = Color(0xFF3A3A3C),
-    chromeBackground = Color(0xE8161618),
-    separator = Color(0xFF38383A),
-    labelPrimary = Color(0xFFFFFFFF),
-    labelSecondary = Color(0xFF98989D),
-    labelTertiary = Color(0xFF636366),
-    blue = Color(0xFF0A84FF),
-    red = Color(0xFFFF453A),
-    orange = Color(0xFFFF9F0A),
-    yellow = Color(0xFFFFD60A),
-    green = Color(0xFF30D158),
-    teal = Color(0xFF40CBE0),
-    indigo = Color(0xFF5E5CE6),
-    purple = Color(0xFFBF5AF2),
-    pink = Color(0xFFFF375F),
-    slate = Color(0xFF98989D)
+    background = Color(0xFF0B0C10),
+    surface = Color(0xFF14161D),
+    surfaceSecondary = Color(0xFF1C1F29),
+    surfaceTertiary = Color(0xFF262A36),
+    chromeBackground = Color(0xEE101218),
+    separator = Color(0xFF262B38),
+    borderSubtle = Color(0xFF232734),
+    labelPrimary = Color(0xFFF4F5F8),
+    labelSecondary = Color(0xFF9198A8),
+    labelTertiary = Color(0xFF5D6475),
+    gold = Color(0xFFE0B85A),
+    blue = Color(0xFF5B9BFF),
+    red = Color(0xFFFF5C5C),
+    orange = Color(0xFFF5A623),
+    yellow = Color(0xFFF2C94C),
+    green = Color(0xFF34D399),
+    teal = Color(0xFF2DD4BF),
+    indigo = Color(0xFF7B78FF),
+    purple = Color(0xFFA78BFA),
+    pink = Color(0xFFF472B6),
+    slate = Color(0xFF8B93A7)
 )
 
-val LocalRecallColors = staticCompositionLocalOf { LightRecallColors }
+val LocalRecallColors = staticCompositionLocalOf { DarkRecallColors }
 
 object RecallTheme {
     val colors: RecallColors

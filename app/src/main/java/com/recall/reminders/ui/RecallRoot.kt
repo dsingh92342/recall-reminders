@@ -32,9 +32,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Business
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -71,7 +71,9 @@ import com.recall.reminders.ui.components.QuickCaptureSheet
 import com.recall.reminders.ui.components.ReminderDetailSheet
 import com.recall.reminders.ui.components.SnoozeSheet
 import com.recall.reminders.ui.components.TemplatesSheet
+import com.recall.reminders.ui.components.WeeklyReviewSheet
 import com.recall.reminders.ui.screens.AgendaScreen
+import com.recall.reminders.ui.screens.ClientsScreen
 import com.recall.reminders.ui.screens.HomeScreen
 import com.recall.reminders.ui.screens.ReminderListScreen
 import com.recall.reminders.ui.screens.SearchScreen
@@ -84,6 +86,7 @@ sealed interface RecallRoute {
     data object Home : RecallRoute
     data object TodayTab : RecallRoute
     data object AgendaTab : RecallRoute
+    data object ClientsTab : RecallRoute
     data class SearchTab(val initialQuery: String = "") : RecallRoute
     data class SmartList(val type: SmartListType) : RecallRoute
     data class CustomList(val listId: Long) : RecallRoute
@@ -95,6 +98,9 @@ fun RecallRoot(
     viewModel: MainViewModel,
     openReminderIdFromNotification: Long? = null,
     onConsumeNotificationReminder: () -> Unit = {},
+    openQuickCaptureFromExternal: Boolean = false,
+    quickCaptureInitialText: String = "",
+    onConsumeExternalQuickCapture: () -> Unit = {},
     notificationsGranted: Boolean,
     onRequestNotifications: () -> Unit
 ) {
@@ -109,12 +115,22 @@ fun RecallRoot(
 
     // Sheets & dialogs
     var showQuickCapture by remember { mutableStateOf(false) }
+    var quickCapturePrefill by remember { mutableStateOf("") }
     var detailSheetTarget by remember { mutableStateOf<Pair<ReminderWithSubtasks?, ReminderEntity?>?>(null) }
     var snoozeTarget by remember { mutableStateOf<ReminderEntity?>(null) }
     var focusTarget by remember { mutableStateOf<ReminderEntity?>(null) }
     var listEditorTarget by remember { mutableStateOf<Pair<Boolean, ReminderListEntity?>>(false to null) }
     var showTemplates by remember { mutableStateOf(false) }
+    var showWeeklyReview by remember { mutableStateOf(false) }
     var deleteConfirmTarget by remember { mutableStateOf<ReminderWithSubtasks?>(null) }
+
+    LaunchedEffect(openQuickCaptureFromExternal, quickCaptureInitialText) {
+        if (openQuickCaptureFromExternal) {
+            quickCapturePrefill = quickCaptureInitialText
+            showQuickCapture = true
+            onConsumeExternalQuickCapture()
+        }
+    }
 
     // Open reminder if launched from notification
     LaunchedEffect(openReminderIdFromNotification, state.reminders) {
@@ -217,7 +233,12 @@ fun RecallRoot(
                     onAddList = { listEditorTarget = true to null },
                     onOpenTemplates = { showTemplates = true },
                     onOpenSettings = { route = RecallRoute.Settings },
-                    onOpenQuickCapture = { showQuickCapture = true }
+                    onOpenQuickCapture = {
+                        quickCapturePrefill = ""
+                        showQuickCapture = true
+                    },
+                    onOpenSearch = { route = RecallRoute.SearchTab() },
+                    onOpenWeeklyReview = { showWeeklyReview = true }
                 )
 
                 RecallRoute.TodayTab -> ReminderListScreen(
@@ -323,6 +344,27 @@ fun RecallRoot(
                     onDelete = { requestDelete(it) },
                     onFocus = { focusTarget = it.reminder },
                     onQuickAction = ::handleQuickAction
+                )
+
+                RecallRoute.ClientsTab -> ClientsScreen(
+                    clients = state.clients,
+                    reminders = state.reminders,
+                    contentPadding = contentPadding,
+                    onSaveClient = { viewModel.saveClient(it) },
+                    onDeleteClient = { viewModel.deleteClient(it) },
+                    onQuickAction = ::handleQuickAction,
+                    onNewReminderForClient = { client ->
+                        val defaultList = state.lists.firstOrNull()?.id ?: 1L
+                        detailSheetTarget = null to ReminderEntity(
+                            listId = defaultList,
+                            title = "",
+                            clientName = if (client.company.isNotBlank()) "${client.name} · ${client.company}" else client.name,
+                            phone = client.phone,
+                            email = client.email
+                        )
+                    },
+                    onCycleInvoiceStatus = { viewModel.cycleInvoiceStatus(it) },
+                    onOpenReminder = { detailSheetTarget = it to null }
                 )
 
                 is RecallRoute.SearchTab -> SearchScreen(
@@ -456,16 +498,19 @@ fun RecallRoot(
                             modifier = Modifier
                                 .padding(horizontal = 6.dp)
                                 .size(50.dp)
-                                .shadow(6.dp, CircleShape, ambientColor = c.blue, spotColor = c.blue)
+                                .shadow(6.dp, CircleShape, ambientColor = c.gold, spotColor = c.gold)
                                 .clip(CircleShape)
-                                .background(c.blue)
-                                .clickable { showQuickCapture = true },
+                                .background(c.gold)
+                                .clickable {
+                                    quickCapturePrefill = ""
+                                    showQuickCapture = true
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Add,
                                 contentDescription = "Quick Add Reminder",
-                                tint = Color.White,
+                                tint = Color(0xFF11131A),
                                 modifier = Modifier.size(28.dp)
                             )
                         }
@@ -477,10 +522,10 @@ fun RecallRoot(
                             modifier = Modifier.weight(1f)
                         )
                         FloatingTabItem(
-                            icon = Icons.Rounded.Search,
-                            label = "Search",
-                            selected = route is RecallRoute.SearchTab,
-                            onClick = { route = RecallRoute.SearchTab() },
+                            icon = Icons.Rounded.Business,
+                            label = "Clients",
+                            selected = route is RecallRoute.ClientsTab,
+                            onClick = { route = RecallRoute.ClientsTab },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -496,7 +541,11 @@ fun RecallRoot(
             activeListId = activeCustomListId,
             defaultHour = state.settings.defaultAlertHour,
             defaultMinute = state.settings.defaultAlertMinute,
-            onDismiss = { showQuickCapture = false },
+            initialText = quickCapturePrefill,
+            onDismiss = {
+                showQuickCapture = false
+                quickCapturePrefill = ""
+            },
             onQuickAdd = { parsed -> viewModel.quickAdd(parsed) },
             onExpandFullEditor = { parsed ->
                 val defaultList = parsed.matchedListId ?: activeCustomListId ?: state.lists.firstOrNull()?.id ?: 1L
@@ -567,6 +616,16 @@ fun RecallRoot(
             onSelectTemplate = { template ->
                 viewModel.createFromTemplate(template, activeCustomListId)
             }
+        )
+    }
+
+    if (showWeeklyReview) {
+        WeeklyReviewSheet(
+            reminders = state.reminders,
+            overdueCount = state.stats.overdueCount,
+            onTriageOverdue = { viewModel.triageOverdueToToday() },
+            onOpenReminder = { detailSheetTarget = it to null },
+            onDismiss = { showWeeklyReview = false }
         )
     }
 

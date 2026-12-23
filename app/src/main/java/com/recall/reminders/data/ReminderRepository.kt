@@ -13,9 +13,63 @@ class ReminderRepository(
     private val listDao = db.listDao()
     private val reminderDao = db.reminderDao()
     private val subtaskDao = db.subtaskDao()
+    private val clientDao = db.clientDao()
 
     fun observeLists(): Flow<List<ReminderListEntity>> = listDao.observeAllLists()
     fun observeAllReminders(): Flow<List<ReminderWithSubtasks>> = reminderDao.observeAllWithSubtasks()
+    fun observeClients(): Flow<List<ClientEntity>> = clientDao.observeAllClients()
+
+    suspend fun saveClient(client: ClientEntity): Long {
+        return if (client.id == 0L) clientDao.insert(client) else {
+            clientDao.update(client)
+            client.id
+        }
+    }
+
+    suspend fun deleteClient(client: ClientEntity) {
+        clientDao.delete(client)
+    }
+
+    suspend fun cycleInvoiceStatus(reminderId: Long) {
+        val existing = reminderDao.getById(reminderId) ?: return
+        val next = when (existing.invoiceStatus) {
+            InvoiceStatus.NONE -> InvoiceStatus.DRAFT
+            InvoiceStatus.DRAFT -> InvoiceStatus.SENT
+            InvoiceStatus.SENT -> InvoiceStatus.PAID
+            InvoiceStatus.OVERDUE -> InvoiceStatus.PAID
+            InvoiceStatus.PAID -> InvoiceStatus.SENT
+        }
+        reminderDao.update(existing.copy(invoiceStatus = next, updatedAtMillis = System.currentTimeMillis()))
+    }
+
+    suspend fun rescheduleOverdueToToday(defaultHour: Int, defaultMinute: Int): Int {
+        val all = reminderDao.getAllWithSubtasks()
+        val now = System.currentTimeMillis()
+        val targetCal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, defaultHour)
+            set(Calendar.MINUTE, defaultMinute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= now) add(Calendar.HOUR_OF_DAY, 2)
+        }
+        var count = 0
+        all.forEach { item ->
+            val r = item.reminder
+            val due = r.effectiveDueMillis
+            if (!r.isCompleted && due != null && due < now) {
+                val updated = r.copy(
+                    dueAtMillis = targetCal.timeInMillis,
+                    hasTime = true,
+                    snoozedUntilMillis = null,
+                    updatedAtMillis = now
+                )
+                reminderDao.update(updated)
+                scheduler.scheduleReminder(updated)
+                count++
+            }
+        }
+        return count
+    }
 
     suspend fun getAllLists(): List<ReminderListEntity> = listDao.getAllLists()
     suspend fun getDefaultListId(): Long = listDao.getDefaultList()?.id ?: listDao.getAllLists().firstOrNull()?.id ?: 1L

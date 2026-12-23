@@ -15,6 +15,14 @@ enum class Priority(val level: Int, val label: String, val badge: String) {
     URGENT(4, "Urgent", "URGENT")
 }
 
+enum class InvoiceStatus(val label: String) {
+    NONE("No Invoice"),
+    DRAFT("Draft"),
+    SENT("Sent"),
+    OVERDUE("Overdue"),
+    PAID("Paid")
+}
+
 enum class Recurrence(val label: String, val shortLabel: String) {
     NONE("Never", ""),
     HOURLY("Hourly", "Hourly"),
@@ -155,6 +163,10 @@ data class ReminderEntity(
     val location: String = "",
     val estimatedMinutes: Int = 0,
     val snoozedUntilMillis: Long? = null,
+    val invoiceAmount: Double = 0.0,
+    val invoiceCurrency: String = "USD",
+    val invoiceStatus: InvoiceStatus = InvoiceStatus.NONE,
+    val meetingAgenda: String = "",
     val sortOrder: Int = 0,
     val createdAtMillis: Long = System.currentTimeMillis(),
     val updatedAtMillis: Long = System.currentTimeMillis()
@@ -203,8 +215,25 @@ data class ReminderWithSubtasks(
         get() = subtasks.count { it.isCompleted }
 }
 
+@Entity(tableName = "clients")
+data class ClientEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val company: String = "",
+    val role: String = "",
+    val phone: String = "",
+    val email: String = "",
+    val website: String = "",
+    val notes: String = "",
+    val retainerAmount: Double = 0.0,
+    val currency: String = "USD",
+    val isVip: Boolean = false,
+    val lastContactMillis: Long = System.currentTimeMillis(),
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
 data class UserSettings(
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val defaultListId: Long = 1L,
     val defaultAlertHour: Int = 9,
     val defaultAlertMinute: Int = 0,

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.recall.reminders.RecallApp
+import com.recall.reminders.data.ClientEntity
 import com.recall.reminders.data.CompleteOutcome
 import com.recall.reminders.data.Priority
 import com.recall.reminders.data.ReminderEntity
@@ -47,6 +48,7 @@ sealed interface ToastAction {
 data class MainUiState(
     val lists: List<ReminderListEntity> = emptyList(),
     val reminders: List<ReminderWithSubtasks> = emptyList(),
+    val clients: List<ClientEntity> = emptyList(),
     val settings: UserSettings = UserSettings(),
     val stats: HomeStats = HomeStats(0, 0, 0, 0, 0, 0, 0, 0, emptyMap(), emptyList())
 )
@@ -60,11 +62,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<MainUiState> = combine(
         repository.observeLists(),
         repository.observeAllReminders(),
+        repository.observeClients(),
         settingsStore.settings
-    ) { lists, reminders, settings ->
+    ) { lists, reminders, clients, settings ->
         MainUiState(
             lists = lists,
             reminders = reminders,
+            clients = clients,
             settings = settings,
             stats = computeStats(lists, reminders)
         )
@@ -328,6 +332,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val json = repository.exportBackupJson()
             _shareJsonEvent.emit(json)
+        }
+    }
+
+    fun saveClient(client: ClientEntity) {
+        viewModelScope.launch {
+            repository.saveClient(client)
+            _toastEvent.value = ToastAction.Info("Saved client \"${client.name}\"")
+        }
+    }
+
+    fun deleteClient(client: ClientEntity) {
+        viewModelScope.launch {
+            repository.deleteClient(client)
+            _toastEvent.value = ToastAction.Info("Removed client \"${client.name}\"")
+        }
+    }
+
+    fun cycleInvoiceStatus(reminderId: Long) {
+        viewModelScope.launch {
+            repository.cycleInvoiceStatus(reminderId)
+        }
+    }
+
+    fun triageOverdueToToday() {
+        viewModelScope.launch {
+            val s = settingsStore.settings.value
+            val count = repository.rescheduleOverdueToToday(s.defaultAlertHour, s.defaultAlertMinute)
+            if (count > 0) {
+                _toastEvent.value = ToastAction.Info("Rescheduled $count overdue items to Today")
+            }
         }
     }
 }

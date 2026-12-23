@@ -98,3 +98,27 @@ interface SubtaskDao {
     @Query("DELETE FROM subtasks WHERE reminderId = :reminderId")
     suspend fun deleteAllForReminder(reminderId: Long)
 }
+
+@Dao
+interface ClientDao {
+    @Query("SELECT * FROM clients ORDER BY isVip DESC, name ASC")
+    fun observeAllClients(): Flow<List<ClientEntity>>
+
+    @Query("SELECT * FROM clients ORDER BY isVip DESC, name ASC")
+    suspend fun getAllClients(): List<ClientEntity>
+
+    @Query("SELECT COUNT(*) FROM clients")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(client: ClientEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(clients: List<ClientEntity>)
+
+    @Update
+    suspend fun update(client: ClientEntity)
+
+    @Delete
+    suspend fun delete(client: ClientEntity)
+}

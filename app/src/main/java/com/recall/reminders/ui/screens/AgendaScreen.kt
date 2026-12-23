@@ -1,5 +1,6 @@
 package com.recall.reminders.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,9 +22,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,7 +42,9 @@ import com.recall.reminders.data.ReminderWithSubtasks
 import com.recall.reminders.domain.DateFormatters
 import com.recall.reminders.ui.components.IosGroupedCard
 import com.recall.reminders.ui.components.IosHairline
+import com.recall.reminders.ui.components.IosPillChip
 import com.recall.reminders.ui.components.IosSectionHeader
+import com.recall.reminders.ui.components.IosSegmentedControl
 import com.recall.reminders.ui.components.QuickActionType
 import com.recall.reminders.ui.components.SwipeableReminderRow
 import com.recall.reminders.ui.theme.RecallTheme
@@ -69,6 +75,7 @@ fun AgendaScreen(
         }
     }
     var selectedDayStart by remember { mutableLongStateOf(days.first()) }
+    var viewMode by remember { mutableIntStateOf(0) } // 0 = List, 1 = Timeline
 
     val openScheduled = remember(allReminders) {
         allReminders.filter { !it.reminder.isCompleted && it.reminder.effectiveDueMillis != null }
@@ -186,6 +193,15 @@ fun AgendaScreen(
             }
         }
 
+        // View mode toggle: List vs Time-Blocking Timeline
+        item {
+            IosSegmentedControl(
+                options = listOf("Agenda List", "Day Timeline"),
+                selectedIndex = viewMode,
+                onSelect = { viewMode = it }
+            )
+        }
+
         // Selected day items
         item {
             Column {
@@ -194,7 +210,13 @@ fun AgendaScreen(
                     text = DateFormatters.formatDueLabel(selectedDayStart, false),
                     trailing = if (totalMin > 0) "${DateFormatters.formatDuration(totalMin)} total" else "${dayItems.size} items"
                 )
-                if (dayItems.isEmpty()) {
+                if (viewMode == 1) {
+                    DayTimelineView(
+                        dayItems = dayItems,
+                        onOpenDetail = onOpenDetail,
+                        onFocus = onFocus
+                    )
+                } else if (dayItems.isEmpty()) {
                     IosGroupedCard {
                         Column(
                             modifier = Modifier
@@ -258,6 +280,107 @@ fun AgendaScreen(
                                 onQuickAction = onQuickAction
                             )
                             if (idx < laterItems.lastIndex) IosHairline(startIndent = 50.dp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayTimelineView(
+    dayItems: List<ReminderWithSubtasks>,
+    onOpenDetail: (ReminderWithSubtasks) -> Unit,
+    onFocus: (ReminderWithSubtasks) -> Unit
+) {
+    val c = RecallTheme.colors
+    val timedByHour = remember(dayItems) {
+        dayItems.filter { it.reminder.hasTime && it.reminder.effectiveDueMillis != null }
+            .groupBy {
+                Calendar.getInstance().apply { timeInMillis = it.reminder.effectiveDueMillis!! }
+                    .get(Calendar.HOUR_OF_DAY)
+            }
+    }
+    val hours = (8..20).toList()
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = c.surface,
+        border = BorderStroke(1.dp, c.borderSubtle)
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            hours.forEach { hour ->
+                val slotItems = timedByHour[hour].orEmpty()
+                val hourLabel = when {
+                    hour == 12 -> "12 PM"
+                    hour > 12 -> "${hour - 12} PM"
+                    else -> "$hour AM"
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Text(
+                        text = hourLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = if (slotItems.isNotEmpty()) c.gold else c.labelTertiary,
+                        modifier = Modifier
+                            .width(52.dp)
+                            .padding(top = 4.dp)
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (slotItems.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .padding(top = 10.dp)
+                                    .background(c.separator.copy(alpha = 0.45f))
+                            )
+                            Spacer(Modifier.height(10.dp))
+                        } else {
+                            slotItems.forEach { item ->
+                                val r = item.reminder
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(c.indigo.copy(alpha = 0.16f))
+                                        .clickable { onOpenDetail(item) }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = r.title,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                            color = c.labelPrimary
+                                        )
+                                        if (r.clientName.isNotBlank()) {
+                                            Text(
+                                                text = r.clientName,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = c.labelSecondary
+                                            )
+                                        }
+                                    }
+                                    if (r.estimatedMinutes > 0) {
+                                        IosPillChip(
+                                            text = DateFormatters.formatDuration(r.estimatedMinutes),
+                                            color = c.gold,
+                                            onClick = { onFocus(item) }
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
